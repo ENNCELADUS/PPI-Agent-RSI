@@ -4,7 +4,7 @@
 
 LLM scientific agents for membrane protein–protein interaction (PPI) discovery, then recursive self-improvement
 (RSI) of the agent workflow and, later, the PPI predictor under sparse experimental feedback. Docs:
-`docs/introduction.md` (motivation), `docs/rsi-architecture.svg` (README figure), `docs/literature.md`,
+`docs/introduction.md` (motivation), `docs/rsi-architecture.svg` (README figure), `docs/literature.md` (related-work groups, whitespace, directions D1–D3; verdicts in `.aris/`),
 `docs/research-reports/<date>-<slug>.md` (git-ignored deep research), `docs/superpowers/specs/` (local designs).
 Task, current design and status: `docs/research-status.html`; run summaries: `results/<run>/` (raw: `data/PRING/runs/`).
 PDFs live in git-ignored `literature/<topic>/`; the index `literature/README.md` is tracked.

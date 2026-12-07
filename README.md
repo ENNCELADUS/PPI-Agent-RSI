@@ -107,7 +107,7 @@ The module map is in [`src/README.md`](src/README.md).
 | --- | --- |
 | `docs/introduction.md` | Motivation and the three research directions |
 | `docs/research-status.html` | Research status: task formulation, splits, current design and results |
-| `docs/literature.md` | Related work, with links to local PDFs |
+| `docs/literature.md` | Groups of related work with the whitespace for each, PPI works that use an LLM or an agent, and the three proposed directions |
 | `docs/rsi-architecture.svg` | The figure above |
 | `results/` | Readable summaries, one folder per run (raw artifacts in `data/PRING/runs/`) |
 | `tests/` | pytest suite, mirrors `src/` |
