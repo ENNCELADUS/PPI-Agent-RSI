@@ -22,5 +22,8 @@ Keep `CLAUDE.md` under 50 lines and under 500 words.
 
 - Never commit or upload private TMP data. Only the configured agent LLM may receive it.
 - Sync code between machines through Git only. Verify data changes on real inputs.
-- Use the README checks. Update affected docs in place.
+- Run checks: `uv run --extra predictor ruff check .` and
+  `uv run --extra predictor python -m pytest -q` (needs `npm ci --prefix src/agent/pi`).
+  Run modules as `uv run python -m src.<module>` from the repository root.
+- Update affected docs in place.
   Use `remote-api-agent` for remote API runs and `results-report` for reporting.
