@@ -51,25 +51,32 @@ class Sandbox:
 
     def __init__(self, root):
         root = Path(root)
-        self.proteins = {r["accession"]: r for r in csv.DictReader(open(root / "proteins.tsv"), delimiter="\t")}
-        for r in csv.DictReader(open(root / "annotations.tsv"), delimiter="\t"):
+
+        def visible(name):
+            path = (root / name).resolve()
+            if "hidden" in path.parts:
+                raise ValueError(f"Hidden sandbox input: {name}")
+            return path
+
+        self.proteins = {r["accession"]: r for r in csv.DictReader(open(visible("proteins.tsv")), delimiter="\t")}
+        for r in csv.DictReader(open(visible("annotations.tsv")), delimiter="\t"):
             self.proteins[r["accession"]] |= {k: r[k] for k in ANNOTATION}
         self.candidates = {x for x, r in self.proteins.items() if r["candidate"] == "1"}
         self.kb = {}
-        for r in csv.DictReader(open(root / "kb.csv")):
+        for r in csv.DictReader(open(visible("kb.csv"))):
             a, b = r["uniprotID_A"], r["uniprotID_B"]
             for x, y in ((a, b), (b, a)):
                 self.kb.setdefault(x, []).append((y, r["isInteraction"], r["evidence"]))
         self.homologs = {}
-        for r in csv.DictReader(open(root / "homologs.tsv"), delimiter="\t"):
+        for r in csv.DictReader(open(visible("homologs.tsv")), delimiter="\t"):
             self.homologs.setdefault(r["query"], []).append((r["target"], r["pident"], r["evalue"], r["bits"]))
         # r: global rank by predictor score, ties broken by canonical pair id
         self.db = duckdb.connect()
-        if (root / "scores.tsv.gz").exists():  # absent where the agent has no predictor (sandbox_cls)
+        if (scores := visible("scores.tsv.gz")).exists():  # absent where the agent has no predictor (sandbox_cls)
             self.db.execute(
                 "CREATE TABLE scores AS SELECT a, b, p, row_number() OVER (ORDER BY p DESC, a, b) AS r FROM read_csv("
                 "?, delim='\t', header=true, columns={'a': 'VARCHAR', 'b': 'VARCHAR', 'p': 'DOUBLE'})",
-                [str(root / "scores.tsv.gz")],
+                [str(scores)],
             )
 
     def gene(self, x):

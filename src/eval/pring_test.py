@@ -8,7 +8,7 @@ hidden/test.csv (PRING's labelled test split as released: 32,019 positives incl.
 shuffled with seed 0 and cut into batches. The agent sees data/PRING/sandbox_cls/
 (build_pring_cls: KB = train only). Each batch is one fresh pi session with protein and KB
 tools only (PairTools: no predictor, no memory, no web) that calls submit_predictions once. --limit N
-runs only the first N batches (a smoke run or a budget stop); a later call without it continues.
+runs the first N batches. With --limit 1, a failed, truncated or incomplete batch exits with an error.
 
 --data mus22t runs the same agent (same tools and backend) on the 22T mouse membrane split instead: pairs =
 data/MUS22T/agent_split/test.csv (transductive, 4,683 positives, 4,683 PRING-sampled negatives), sandbox =
@@ -24,7 +24,7 @@ Runs go to data/PRING/runs/<name>/batch<i>/: agent/ (pi session, tool calls, sub
 result.json (labels and predictions; evaluator only). A batch with result.json is replayed, so a
 stopped run resumes. A missing or invalid prediction scores p = 0.5 and counts against coverage. A
 batch that fails (provider or transport error, timeout) without a submission is rerun once; after a
-second failure it has no result.json and reruns on the next call. summary.json: AUROC, AP and Brier
+second failure it has no result.json and reruns on the next call. summary.json: AUROC and AP
 of the agent over the scored batches, the predictor (B0 for PRING, V3 for 22T) on the same pairs, and the paired
 bootstrap of agent - predictor (1,000 resamples, seed 0) for AUROC and AP.
 """
@@ -259,6 +259,17 @@ def run_batch(i, batch, n_batches, sandbox, system, run_dir, args, make_tools):
     return result
 
 
+def check_smoke(results, batch):
+    if not results:
+        raise SystemExit("No batch result")
+    result = results[0]
+    if result.get("error") or "length" in (result.get("stop_reasons") or []):
+        raise SystemExit("Batch failed or exceeded the output limit")
+    rows = result["rows"]
+    if len(rows) != len(batch) or any(row["p"] is None for row in rows):
+        raise SystemExit("Incomplete batch predictions")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("name")
@@ -283,6 +294,9 @@ def main():
     todo = batches(test_pairs(labels), args.batch)
     if (run_dir / "run.json").exists():
         old = json.loads((run_dir / "run.json").read_text())
+        for key in ("model", "thinking"):
+            if old[key] != getattr(args, key):
+                parser.error(f"resume with the original {key} or choose a new run name")
         assert old["batch"] == args.batch, "resume with the run's own batch size"
         assert old.get("data", "pring") == args.data, "resume with the run's own data"
         assert (old.get("cap", CAP), old.get("predictor_tool", False)) == (args.cap, args.predictor), "same cap, arm"
@@ -303,6 +317,8 @@ def main():
         ]
         results = [r for j in jobs if (r := j.result()) is not None]
     print(f"{len(results)} of {len(jobs)} batches scored")
+    if args.limit == 1:
+        check_smoke(results, todo[0] if todo else [])
     if not results:
         return
     summary = summarise([row for r in results for row in r["rows"]], results, predictor)

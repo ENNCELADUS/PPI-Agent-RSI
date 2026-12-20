@@ -195,3 +195,14 @@ def test_gateway_routes_stream_and_executes_tool(tmp_path, monkeypatch, model):
     for path in tmp_path.rglob("*"):
         if path.is_file():
             assert "gateway-test-secret" not in path.read_text(encoding="utf-8")
+
+
+def test_classification_prompts_name_the_available_tools():
+    from src.agent.session import PROMPTS, prompt
+    from src.agent.tools import PAIR_TOOLS
+
+    for path in (PROMPTS / "pring_test").glob("system*.md"):
+        text = prompt(f"pring_test/{path.stem}", proteins=20, cap=10)
+        for name in PAIR_TOOLS:
+            assert f"`{name}`" in text, path
+        assert ("`predict_pairs`" in text) == path.stem.endswith("_predictor"), path

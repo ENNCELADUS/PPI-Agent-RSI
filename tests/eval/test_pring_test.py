@@ -65,3 +65,42 @@ def test_paired_bootstrap_of_identical_scores_is_zero():
 
     y, p = [1, 0, 1, 0, 1, 0] * 10, [0.9, 0.1, 0.8, 0.3, 0.4, 0.6] * 10  # no one-class resample
     assert paired_bootstrap(y, p, p, n=50) == {"auroc": [0.0, 0.0, 0.0], "ap": [0.0, 0.0, 0.0]}
+
+
+def test_smoke_checks_coverage_and_terminal_errors():
+    import pytest
+
+    from src.eval.pring_test import check_smoke
+
+    batch = [("A", "B", 1)]
+    result = {"rows": [{"p": 0.0}], "stop_reasons": ["error", "toolUse"]}
+    check_smoke([result], batch)
+    for invalid in (
+        [],
+        [result | {"rows": []}],
+        [result | {"rows": [{"p": None}]}],
+        [result | {"error": "timeout"}],
+        [result | {"stop_reasons": ["length"]}],
+    ):
+        with pytest.raises(SystemExit):
+            check_smoke(invalid, batch)
+
+
+def test_resume_rejects_changed_model_or_thinking(tmp_path, monkeypatch):
+    import json
+    import sys
+
+    import pytest
+
+    from src.eval import pring_test
+
+    monkeypatch.setitem(pring_test.DATA, "pring", (None, None, tmp_path, "unused", None))
+    monkeypatch.setattr(pring_test, "test_pairs", lambda path: [])
+    run = tmp_path / "saved"
+    run.mkdir()
+    (run / "run.json").write_text(json.dumps({"model": "gateway/kimi", "thinking": "high"}))
+    for model, thinking in [("gateway/deepseek-pro", "high"), ("gateway/kimi", "off")]:
+        monkeypatch.setattr(sys, "argv", ["pring_test", "saved", "--model", model, "--thinking", thinking])
+        with pytest.raises(SystemExit) as exc:
+            pring_test.main()
+        assert exc.value.code == 2

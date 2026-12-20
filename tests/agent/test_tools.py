@@ -193,3 +193,11 @@ def test_submit_batch_accepts_a_batch_after_three_rejections(sandbox, tmp_path):
             w.call("submit_batch", {"pairs": bad})
     w.call("submit_batch", {"pairs": bad})  # the session must end: the evaluator counts the pair as a miss
     assert w.submitted == bad
+
+
+def test_sandbox_rejects_hidden_input_through_symlink(tmp_path):
+    hidden = tmp_path / "hidden"
+    hidden.mkdir()
+    (tmp_path / "proteins.tsv").symlink_to(hidden / "labels.tsv")
+    with pytest.raises(ValueError, match="Hidden sandbox input"):
+        Sandbox(str(tmp_path))

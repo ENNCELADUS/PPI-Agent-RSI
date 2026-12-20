@@ -21,24 +21,10 @@
 
 </div>
 
-**Figure.** **a**, In each round, the agent (a frozen LLM in a tool-call harness, with memory and a DL
-predictor) predicts a batch of unlabeled pairs. Then the labels are revealed and kept as cases. A reviewer
-LLM updates the lessons, and the DL predictor is retrained. A validation gate drops the new state only if it is
-clearly worse than the best kept state; revealed labels are never dropped. **b**, After the last round, the memory and the predictor are frozen, and the
-same harness predicts the held-out pairs.
-
 ## Why PPI-Agent-RSI?
 
 Most membrane PPIs are not in public databases, and wet-lab labels arrive slowly and in small batches. This
-project asks if an LLM agent can learn from such sparse feedback and if it gains more than a DL predictor
-that is retrained on the same labels.
-
-- **🧪 Measure first** – We measure a *fixed*, expert-designed agent before we build any RSI. Failure modes come from evaluation, not from assumptions.
-- **🔒 Private test data** – The private test positives have no evidence in any public PPI database, so the LLM cannot know them from memory.
-- **🧠 Two-layer memory** – Tested cases (system-written) and lessons (reviewer-written) carry what the agent learns to new pairs.
-- **📊 DL comparison** – Each LLM arm runs next to a DL predictor that is retrained on the same revealed labels.
-- **🚧 Hidden validation, small budget** – A validation set that the agent never sees gates every round, and each round reveals only a small part of a development set (22T: 1,000 of 10,000 pairs).
-- **🚪 Closed-world sandbox** – The agent sees only its sandbox files and has no web tools.
+project asks if an LLM agent can learn from such sparse feedback and outperform an active learning DL model.
 
 ## Quick Start
 
@@ -79,16 +65,32 @@ the adapter has no default endpoint. GPT uses the streaming `/api/v1/response` e
 **Option 2: DeepSeek V4 Pro endpoint.** Set `LLM_API_KEY` and `LLM_API_BASE`, then use
 `--model custom/<model-id> --thinking high`. The provider reuses pi's built-in model settings.
 
-On Windows, `run-agent.ps1` also reads the key from the current user's environment:
-
-```powershell
-.\run-agent.ps1 -m src.eval.memory_agent rounds gateway-run --model gateway/deepseek-pro --thinking high
-.\run-agent.ps1 -m src.eval.pring_test gateway-test --model gateway/deepseek-pro --limit 1
-```
-
 > **Notes**: Credentials are never written to run artifacts. Gateway model limits use local budgets (128k context,
 > 16k output). Reported gateway costs are zero placeholders. Use `--workers 8` for eight concurrent batches.
-> Remote runs follow the local, untracked `remote-api-agent` skill. The full list of build and run commands is in `CLAUDE.md`.
+
+Reject older smoke runs with missing predictions even if they exited successfully.
+A one-batch check (`--limit 1`) exits with an error if predictions are missing or the response failed or hit its length limit.
+Use a new run name after changing the model, reasoning level, prompts or data.
+
+## Local research indexes
+
+Run these commands from the repository root. Each query refreshes its local SQLite file and returns JSON.
+Use a path from a search result with `show`.
+
+```bash
+uv run python -m src.registry results search "memory-pro-high"
+uv run python -m src.registry results show "results/classification-test/summary.html"
+uv run python -m src.registry literature search "Janus"
+uv run python -m src.registry literature show "literature/self-improvement/2026_janus.pdf"
+```
+
+- `results/registry.sqlite` indexes PRING and MUS22T run metadata, summaries, discovery counts and HTML reports.
+  A run record alone does not establish completion.
+- `literature/registry.sqlite` indexes the local `literature/README.md` paper table, `docs/literature.md`
+  and Markdown research reviews. Search covers review text and paper metadata. It does not extract PDF text.
+
+Edit the source files. Both databases are disposable and Git-ignored. Use `build` in place of `search "<topic>"`
+to refresh one index and print its record counts.
 
 ## Architecture
 
@@ -100,8 +102,8 @@ On Windows, `run-agent.ps1` also reads the key from the current user's environme
 | `src/baselines` | The DGCNN (SEAL) baseline |
 | `src/eval` | Drives the agent: the oracle (sealed labels), discovery rounds, classification tests, reveal rounds, scoring |
 
-Rules: `src/data` never imports `eval` or `baselines`. `src/agent` never imports `eval` and never reads `hidden/`.
-The module map is in [`src/README.md`](src/README.md).
+Run the [CI checks](.github/workflows/checks.yml) locally with `uv run --extra predictor ruff check .`
+and `uv run --extra predictor python -m pytest -q` after you install pi.
 
 | Path | Contents |
 | --- | --- |
@@ -111,5 +113,4 @@ The module map is in [`src/README.md`](src/README.md).
 | `docs/rsi-architecture.svg` | The figure above |
 | `results/` | Readable summaries, one folder per run (raw artifacts in `data/PRING/runs/`) |
 | `tests/` | pytest suite, mirrors `src/` |
-| `literature/README.md` | Index of the PDFs by topic (the PDFs are git-ignored) |
 | `data/`, `docs/research-reports/`, `docs/superpowers/` | Git-ignored: private data, research reports and literature notes, design notes |

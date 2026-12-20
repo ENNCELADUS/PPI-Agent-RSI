@@ -16,3 +16,4 @@ node_modules/
 docs/superpowers/
 .aris/
 docs/discussions/
+/results/registry.sqlite*
